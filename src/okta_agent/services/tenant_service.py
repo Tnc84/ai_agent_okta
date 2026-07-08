@@ -1,26 +1,32 @@
+from sqlalchemy.orm import Session
+
 from okta_agent.core.config import get_settings
-from okta_agent.core.exceptions import AuthError
-from okta_agent.domain.entities.tenant import TenantContext
+from okta_agent.core.exceptions import AuthError, ForbiddenError
+from okta_agent.infrastructure.repositories.tenant_repository import tenant_repository
+from okta_agent.models.tenant import Tenant
 
 
-class TenantResolutionService:
+class TenantContextService:
+    """Resolves the onboarded tenant for a request (fail-closed)."""
+
     def __init__(self) -> None:
         self._settings = get_settings()
 
-    def resolve(self, claims: dict[str, object]) -> TenantContext:
-        issuer = str(claims.get("iss", "")).strip()
-        if issuer not in self._settings.okta_allowed_issuers:
-            raise AuthError("Invalid issuer")
-
+    def resolve(self, session: Session, claims: dict[str, object]) -> Tenant:
         if self._settings.tenant_resolution_mode == "claim":
-            tenant_id = str(claims.get("tenant_id", "")).strip()
-            if not tenant_id:
+            key = str(claims.get("tenant_id", "")).strip()
+            if not key:
                 raise AuthError("Missing tenant_id claim")
+            tenant = tenant_repository.get_by_key(session, key)
         else:
-            tenant_id = issuer
+            issuer = str(claims.get("iss", "")).strip()
+            tenant = tenant_repository.get_by_issuer(session, issuer)
 
-        audience = self._settings.okta_audiences[0] if self._settings.okta_audiences else ""
-        return TenantContext(tenant_id=tenant_id, issuer=issuer, audience=audience)
+        if tenant is None:
+            raise ForbiddenError("Tenant is not onboarded")
+        if tenant.status != "active":
+            raise ForbiddenError("Tenant is not active")
+        return tenant
 
 
-tenant_resolution_service = TenantResolutionService()
+tenant_context_service = TenantContextService()

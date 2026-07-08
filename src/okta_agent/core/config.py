@@ -27,16 +27,28 @@ class Settings(BaseSettings):
     jwks_cache_ttl_seconds: int = Field(default=300, alias="JWKS_CACHE_TTL_SECONDS")
 
     security_headers_enabled: bool = Field(default=True, alias="SECURITY_HEADERS_ENABLED")
+
     rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
+    rate_limit_requests: int = Field(default=60, alias="RATE_LIMIT_REQUESTS")
+    rate_limit_window_seconds: int = Field(default=60, alias="RATE_LIMIT_WINDOW_SECONDS")
 
-    @field_validator("allowed_origins", mode="before")
-    @classmethod
-    def parse_allowed_origins(cls, value: object) -> object:
-        if isinstance(value, str):
-            return [item.strip() for item in value.split(",") if item.strip()]
-        return value
+    secret_encryption_key: str = Field(default="", alias="SECRET_ENCRYPTION_KEY")
+    platform_admin_api_key: str = Field(default="", alias="PLATFORM_ADMIN_API_KEY")
 
-    @field_validator("okta_allowed_issuers", "okta_audiences", mode="before")
+    okta_http_timeout_seconds: float = Field(default=5.0, alias="OKTA_HTTP_TIMEOUT_SECONDS")
+    okta_max_retries: int = Field(default=3, alias="OKTA_MAX_RETRIES")
+    okta_circuit_breaker_threshold: int = Field(default=5, alias="OKTA_CIRCUIT_BREAKER_THRESHOLD")
+    okta_circuit_breaker_reset_seconds: int = Field(
+        default=30,
+        alias="OKTA_CIRCUIT_BREAKER_RESET_SECONDS",
+    )
+
+    @field_validator(
+        "allowed_origins",
+        "okta_allowed_issuers",
+        "okta_audiences",
+        mode="before",
+    )
     @classmethod
     def parse_csv_lists(cls, value: object) -> object:
         if isinstance(value, str):

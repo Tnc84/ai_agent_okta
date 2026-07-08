@@ -5,6 +5,7 @@ from authlib.jose import JsonWebKey, JsonWebToken
 
 from okta_agent.core.config import get_settings
 from okta_agent.core.exceptions import AuthError
+from okta_agent.core.metrics import TOKEN_VALIDATION_FAILURES
 from okta_agent.infrastructure.okta.jwks_client import JwksClient
 
 
@@ -15,6 +16,13 @@ class TokenValidator:
         self._settings = get_settings()
 
     async def validate(self, token: str) -> dict[str, object]:
+        try:
+            return await self._validate(token)
+        except AuthError:
+            TOKEN_VALIDATION_FAILURES.inc()
+            raise
+
+    async def _validate(self, token: str) -> dict[str, object]:
         unverified = self._decode_unverified_payload(token)
         issuer = str(unverified.get("iss", "")).strip()
         if issuer not in self._settings.okta_allowed_issuers:

@@ -1,10 +1,25 @@
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
+
+from okta_agent.domain.entities.actor import Actor
+
+ResponseStatus = Literal["informational", "requires_confirmation", "blocked_by_policy"]
 
 
-class AgentState(TypedDict):
-    actor_sub: str
-    tenant_id: str
-    requested_action: str
-    approved_tools: list[str]
+class AgentState(TypedDict, total=False):
+    # Inputs
+    actor: Actor
+    session: Any
+    correlation_id: str
     thread_id: str
-    status: Literal["informational", "requires_confirmation", "blocked_by_policy"]
+    message: str
+    confirmed: bool
+
+    # Derived during the run
+    requested_action: str
+    tool_name: str
+    arguments: dict[str, Any]
+
+    # Outputs
+    status: ResponseStatus
+    result: dict[str, Any]
+    response: str

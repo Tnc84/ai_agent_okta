@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: okta_agent
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      POSTGRES_DSN: postgresql+psycopg://postgres:postgres@postgres:5432/okta_agent
+      REDIS_DSN: redis://redis:6379/0
+      OKTA_ALLOWED_ISSUERS: ${OKTA_ALLOWED_ISSUERS}
+      OKTA_AUDIENCES: ${OKTA_AUDIENCES}
+      TENANT_RESOLUTION_MODE: ${TENANT_RESOLUTION_MODE:-issuer}
+      SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY}
+      PLATFORM_ADMIN_API_KEY: ${PLATFORM_ADMIN_API_KEY}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+      ENV: ${ENV:-dev}
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:
