@@ -11,9 +11,9 @@ deterministă (RBAC + policy gate) și orchestrează tool-uri prin LangGraph, cu
 - `domain/` — entități (`Actor`, `TenantContext`).
 - `mappers/` — conversii claims Okta -> domeniu.
 - `services/` — use-case-uri (auth, tenant, rbac, policy, onboarding, audit, knowledge, agent, guardrails).
-- `agent/` — graph LangGraph (noduri + stare).
+- `agent/` — graph LangGraph (noduri + stare + prompturi LLM).
 - `tools/` — registry, contracte, gateway și tool-uri read/admin.
-- `infrastructure/` — DB, Redis, rate limiter, client Okta rezilient, JWKS, Management API, repositories.
+- `infrastructure/` — DB, Redis, rate limiter, client Okta rezilient, JWKS, Management API, client LLM (Ollama), repositories.
 - `models/` — modele SQLAlchemy; `alembic/` — migrații.
 
 ## Flux request
@@ -23,6 +23,32 @@ deterministă (RBAC + policy gate) și orchestrează tool-uri prin LangGraph, cu
 3. Îmbogățire `Actor` cu permisiuni (RBAC DB-driven, fallback determinist).
 4. Chat -> LangGraph: `intent_detection -> tool_selection -> policy_precheck -> tool_execution -> response_synthesis -> audit_finalize`.
 5. Orice tool trece prin policy gate + validare argumente + confirmare (pentru scriere) + audit.
+
+`intent_detection` și `response_synthesis` folosesc un LLM local (Mistral via Ollama).
+Autorizarea rămâne deterministă: LLM-ul nu ia decizii de securitate și e constrâns la
+tool-urile din registry (orice necunoscut -> `onboarding_help`).
+
+## LLM local (Mistral / Ollama)
+
+- Provider unic, fără fallback: dacă Ollama/Mistral e indisponibil, `POST /chat/messages` întoarce `503`.
+- Reziliență: retry cu backoff, circuit breaker (fail-fast), concurrency guard, plus check în `GET /ready`.
+- Config în `.env`: `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `LLM_TEMPERATURE`, `LLM_MAX_TOKENS`,
+  `LLM_TIMEOUT_SECONDS`, `LLM_MAX_RETRIES`, `LLM_CIRCUIT_BREAKER_THRESHOLD`,
+  `LLM_CIRCUIT_BREAKER_RESET_SECONDS`, `LLM_MAX_CONCURRENCY`.
+
+Setup rapid Ollama:
+
+```bash
+ollama serve
+ollama pull mistral
+```
+
+Cu Docker Compose, modelul se descarcă în containerul `ollama`:
+
+```bash
+docker compose up -d ollama
+docker compose exec ollama ollama pull mistral
+```
 
 ## API principal (prefix `/api/v1`)
 
@@ -41,8 +67,9 @@ deterministă (RBAC + policy gate) și orchestrează tool-uri prin LangGraph, cu
 1. Creează venv Python 3.11 și instalează pachetul (`pip install ".[dev]"`).
 2. Copiază `.env.example` în `.env` și completează valorile (inclusiv `SECRET_ENCRYPTION_KEY` Fernet și `PLATFORM_ADMIN_API_KEY`).
 3. Pornește Postgres și Redis (sau `docker compose up postgres redis`).
-4. Aplică migrațiile cu Alembic (`alembic upgrade head`).
-5. Rulează serviciul cu uvicorn (`okta_agent.main:app`).
+4. Pornește Ollama și descarcă modelul (`ollama serve` + `ollama pull mistral`).
+5. Aplică migrațiile cu Alembic (`alembic upgrade head`).
+6. Rulează serviciul cu uvicorn (`okta_agent.main:app`).
 
 Alternativ, tot stack-ul: `docker compose up --build`.
 

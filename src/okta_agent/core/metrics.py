@@ -29,6 +29,18 @@ JWKS_CACHE = Counter(
     labelnames=("result",),
 )
 
+LLM_REQUESTS = Counter(
+    "okta_agent_llm_requests_total",
+    "LLM requests by operation and result.",
+    labelnames=("operation", "result"),
+)
+
+LLM_LATENCY = Histogram(
+    "okta_agent_llm_request_seconds",
+    "Latency of LLM calls.",
+    labelnames=("operation",),
+)
+
 
 def render_metrics() -> tuple[bytes, str]:
     return generate_latest(), CONTENT_TYPE_LATEST

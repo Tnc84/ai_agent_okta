@@ -43,6 +43,19 @@ class Settings(BaseSettings):
         alias="OKTA_CIRCUIT_BREAKER_RESET_SECONDS",
     )
 
+    ollama_base_url: str = Field(default="http://localhost:11434", alias="OLLAMA_BASE_URL")
+    ollama_model: str = Field(default="mistral", alias="OLLAMA_MODEL")
+    llm_temperature: float = Field(default=0.1, alias="LLM_TEMPERATURE")
+    llm_max_tokens: int = Field(default=512, alias="LLM_MAX_TOKENS")
+    llm_timeout_seconds: float = Field(default=30.0, alias="LLM_TIMEOUT_SECONDS")
+    llm_max_retries: int = Field(default=2, alias="LLM_MAX_RETRIES")
+    llm_circuit_breaker_threshold: int = Field(default=5, alias="LLM_CIRCUIT_BREAKER_THRESHOLD")
+    llm_circuit_breaker_reset_seconds: int = Field(
+        default=30,
+        alias="LLM_CIRCUIT_BREAKER_RESET_SECONDS",
+    )
+    llm_max_concurrency: int = Field(default=4, alias="LLM_MAX_CONCURRENCY")
+
     @field_validator(
         "allowed_origins",
         "okta_allowed_issuers",

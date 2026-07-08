@@ -44,6 +44,12 @@ class UpstreamError(Exception):
         super().__init__(detail)
 
 
+class LLMUnavailableError(Exception):
+    def __init__(self, detail: str = "Language model is unavailable") -> None:
+        self.detail = detail
+        super().__init__(detail)
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AuthError)
     async def auth_error_handler(_: Request, exc: AuthError) -> JSONResponse:
@@ -68,6 +74,10 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(UpstreamError)
     async def upstream_handler(_: Request, exc: UpstreamError) -> JSONResponse:
         return JSONResponse(status_code=502, content={"detail": exc.detail})
+
+    @app.exception_handler(LLMUnavailableError)
+    async def llm_unavailable_handler(_: Request, exc: LLMUnavailableError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": exc.detail})
 
     @app.exception_handler(HTTPException)
     async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
