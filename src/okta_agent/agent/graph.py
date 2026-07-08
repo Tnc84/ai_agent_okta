@@ -1,4 +1,4 @@
-from functools import lru_cache
+from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
@@ -12,9 +12,10 @@ from okta_agent.agent.nodes import (
 )
 from okta_agent.agent.state import AgentState
 
+_compiled_graph: Any = None
 
-@lru_cache
-def get_agent_graph():  # type: ignore[no-untyped-def]
+
+def _build(checkpointer: Any = None) -> Any:
     builder = StateGraph(AgentState)
     builder.add_node("intent_detection", intent_detection)
     builder.add_node("tool_selection", tool_selection)
@@ -31,4 +32,19 @@ def get_agent_graph():  # type: ignore[no-untyped-def]
     builder.add_edge("response_synthesis", "audit_finalize")
     builder.add_edge("audit_finalize", END)
 
-    return builder.compile()
+    return builder.compile(checkpointer=checkpointer)
+
+
+def init_agent_graph(checkpointer: Any = None) -> Any:
+    """Compile the graph once at startup, optionally with a persistent checkpointer."""
+    global _compiled_graph
+    _compiled_graph = _build(checkpointer)
+    return _compiled_graph
+
+
+def get_agent_graph() -> Any:
+    """Return the compiled graph, lazily building a checkpointer-less one if needed."""
+    global _compiled_graph
+    if _compiled_graph is None:
+        _compiled_graph = _build()
+    return _compiled_graph

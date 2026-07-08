@@ -13,6 +13,7 @@ class AgentState(TypedDict, total=False):
     thread_id: str
     message: str
     confirmed: bool
+    history: list[dict[str, str]]
 
     # Derived during the run
     requested_action: str

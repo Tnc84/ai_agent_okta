@@ -43,8 +43,15 @@ Strict rules:
 """
 
 
-def build_intent_user_prompt(message: str) -> str:
-    return f"User message:\n{message}"
+def format_history(history: list[dict[str, str]] | None) -> str:
+    if not history:
+        return ""
+    lines = [f"{item.get('role', 'user')}: {item.get('content', '')}" for item in history]
+    return "Conversation so far:\n" + "\n".join(lines) + "\n\n"
+
+
+def build_intent_user_prompt(message: str, history: list[dict[str, str]] | None = None) -> str:
+    return f"{format_history(history)}Current user message:\n{message}"
 
 
 def build_synthesis_user_prompt(
@@ -52,9 +59,11 @@ def build_synthesis_user_prompt(
     tool_name: str,
     status: str,
     result: dict[str, object],
+    history: list[dict[str, str]] | None = None,
 ) -> str:
     return (
-        f"User message:\n{message}\n\n"
+        f"{format_history(history)}"
+        f"Current user message:\n{message}\n\n"
         f"Selected tool: {tool_name}\n"
         f"Outcome status: {status}\n"
         f"Outcome data (JSON):\n{result}"

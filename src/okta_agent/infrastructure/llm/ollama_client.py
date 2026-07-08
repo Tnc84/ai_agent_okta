@@ -3,11 +3,12 @@ from collections.abc import Awaitable, Callable
 from functools import lru_cache
 from typing import TypeVar
 
+import httpx
 import structlog
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 from pydantic import BaseModel
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from okta_agent.core.config import get_settings
 from okta_agent.core.exceptions import LLMUnavailableError, UpstreamError
@@ -21,6 +22,24 @@ TModel = TypeVar("TModel", bound=BaseModel)
 _CIRCUIT_KEY = "llm"
 
 T = TypeVar("T")
+
+# Only transient connectivity/availability failures are worth retrying; malformed
+# output or bad-request style errors are deterministic and would just waste attempts.
+_TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
+    httpx.TransportError,
+    httpx.TimeoutException,
+    ConnectionError,
+    asyncio.TimeoutError,
+    TimeoutError,
+)
+
+
+def _is_transient(exc: BaseException) -> bool:
+    if isinstance(exc, _TRANSIENT_ERRORS):
+        return True
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code >= 500 or exc.response.status_code == 429
+    return False
 
 
 class OllamaChatLLM:
@@ -84,7 +103,7 @@ class OllamaChatLLM:
             reraise=True,
             stop=stop_after_attempt(self._max_retries),
             wait=wait_exponential(multiplier=0.3, max=3.0),
-            retry=retry_if_exception_type(Exception),
+            retry=retry_if_exception(_is_transient),
         )
         async def _do() -> T:
             async with self._semaphore:

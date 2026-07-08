@@ -12,6 +12,7 @@ from okta_agent.mappers.actor_mapper import claims_to_actor
 from okta_agent.services.auth_service import auth_service
 from okta_agent.services.rbac_service import rbac_service
 from okta_agent.services.tenant_service import tenant_context_service
+from okta_agent.services.user_service import user_service
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -26,7 +27,9 @@ async def get_current_actor(
     claims = await auth_service.authenticate(credentials.credentials)
     tenant = tenant_context_service.resolve(session, claims)
     actor = claims_to_actor(claims, tenant.id)
-    return rbac_service.enrich_actor(session, actor)
+    enriched = rbac_service.enrich_actor(session, actor)
+    user_service.provision_on_login(session, enriched)
+    return enriched
 
 
 def require_permission(

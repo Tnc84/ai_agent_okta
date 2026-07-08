@@ -19,9 +19,13 @@ _FALLBACK_TOOL = "onboarding_help"
 class LLMService:
     """LLM-backed natural-language orchestration (no authorization decisions)."""
 
-    async def classify_intent(self, message: str) -> IntentDecision:
+    async def classify_intent(
+        self,
+        message: str,
+        history: list[dict[str, str]] | None = None,
+    ) -> IntentDecision:
         system = INTENT_SYSTEM_PROMPT.format(tool_catalog=build_tool_catalog())
-        user = build_intent_user_prompt(message)
+        user = build_intent_user_prompt(message, history)
         try:
             decision = await get_llm().aclassify(
                 system_prompt=system,
@@ -46,8 +50,9 @@ class LLMService:
         tool_name: str,
         status: str,
         result: dict[str, object],
+        history: list[dict[str, str]] | None = None,
     ) -> str:
-        user = build_synthesis_user_prompt(message, tool_name, status, result)
+        user = build_synthesis_user_prompt(message, tool_name, status, result, history)
         return await get_llm().agenerate(
             system_prompt=SYNTHESIS_SYSTEM_PROMPT,
             user_prompt=user,

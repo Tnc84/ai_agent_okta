@@ -25,7 +25,7 @@ async def intent_detection(state: AgentState) -> AgentState:
             "arguments": {"question": message},
         }
 
-    decision = await llm_service.classify_intent(message)
+    decision = await llm_service.classify_intent(message, state.get("history"))
     # Inline arguments provided by the caller take precedence over LLM-extracted ones.
     arguments = {**decision.arguments, **state.get("arguments", {})}
     return {
@@ -106,6 +106,7 @@ async def response_synthesis(state: AgentState) -> AgentState:
         tool_name=state.get("tool_name", ""),
         status=status,
         result=state.get("result", {}),
+        history=state.get("history"),
     )
     return {**state, "response": response}
 

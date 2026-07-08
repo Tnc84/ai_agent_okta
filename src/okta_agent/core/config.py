@@ -55,6 +55,7 @@ class Settings(BaseSettings):
         alias="LLM_CIRCUIT_BREAKER_RESET_SECONDS",
     )
     llm_max_concurrency: int = Field(default=4, alias="LLM_MAX_CONCURRENCY")
+    llm_history_window: int = Field(default=10, alias="LLM_HISTORY_WINDOW")
 
     @field_validator(
         "allowed_origins",
