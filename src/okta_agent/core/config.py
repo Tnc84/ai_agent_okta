@@ -1,0 +1,49 @@
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_name: str = Field(default="okta-agent", alias="APP_NAME")
+    env: str = Field(default="dev", alias="ENV")
+    log_level: str = Field(default="INFO", alias="LOG_LEVEL")
+    api_prefix: str = Field(default="/api/v1", alias="API_PREFIX")
+    allowed_origins: list[str] = Field(default_factory=list, alias="ALLOWED_ORIGINS")
+
+    postgres_dsn: str = Field(alias="POSTGRES_DSN")
+    redis_dsn: str = Field(alias="REDIS_DSN")
+
+    okta_allowed_issuers: list[str] = Field(default_factory=list, alias="OKTA_ALLOWED_ISSUERS")
+    okta_audiences: list[str] = Field(default_factory=list, alias="OKTA_AUDIENCES")
+    tenant_resolution_mode: Literal["issuer", "claim"] = Field(
+        default="issuer",
+        alias="TENANT_RESOLUTION_MODE",
+    )
+    jwt_clock_skew_seconds: int = Field(default=60, alias="JWT_CLOCK_SKEW_SECONDS")
+    jwks_cache_ttl_seconds: int = Field(default=300, alias="JWKS_CACHE_TTL_SECONDS")
+
+    security_headers_enabled: bool = Field(default=True, alias="SECURITY_HEADERS_ENABLED")
+    rate_limit_enabled: bool = Field(default=True, alias="RATE_LIMIT_ENABLED")
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def parse_allowed_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("okta_allowed_issuers", "okta_audiences", mode="before")
+    @classmethod
+    def parse_csv_lists(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
