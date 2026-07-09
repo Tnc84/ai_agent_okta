@@ -1,3 +1,5 @@
+import sys
+
 import structlog
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from psycopg_pool import AsyncConnectionPool
@@ -24,6 +26,8 @@ class CheckpointerManager:
         self._saver: AsyncPostgresSaver | None = None
 
     async def setup(self) -> AsyncPostgresSaver:
+        if sys.platform.startswith("win"):
+            raise RuntimeError("LangGraph AsyncPostgresSaver is disabled on Windows local run")
         self._pool = AsyncConnectionPool(
             conninfo=_psycopg_dsn(),
             open=False,

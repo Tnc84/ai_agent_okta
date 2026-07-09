@@ -1,3 +1,5 @@
+import asyncio
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -15,6 +17,10 @@ from okta_agent.infrastructure.db import get_engine
 from okta_agent.infrastructure.redis_client import get_redis_client
 
 logger = structlog.get_logger(__name__)
+
+# psycopg async pools require selector loop on Windows.
+if sys.platform.startswith("win"):
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 
 @asynccontextmanager
